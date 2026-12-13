@@ -1,0 +1,397 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Beautiful Gallery</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Georgia,serif;background:#111;color:white;overflow:hidden}
+#gallery{position:fixed;inset:0;z-index:0}
+canvas{display:block;touch-action:none}
+header{
+position:fixed;top:0;width:100%;z-index:5;
+padding:22px 25px;display:flex;
+justify-content:space-between;align-items:center;
+background:linear-gradient(#0008,transparent)
+}
+.logo{font-size:19px;letter-spacing:3px}
+.logo span{color:#c6a66b}
+.menu{font:11px Arial;letter-spacing:2px}
+.hero{
+position:fixed;z-index:2;top:22%;left:7%;
+pointer-events:none
+}
+.hero small{letter-spacing:5px;color:#c6a66b}
+.hero h1{font-size:clamp(40px,8vw,85px);font-weight:normal;margin:15px 0}
+.hero p{font:12px Arial;letter-spacing:2px;color:#ddd;line-height:2}
+.controls{
+position:fixed;z-index:5;bottom:25px;
+left:0;width:100%;display:flex;
+justify-content:center;gap:10px;flex-wrap:wrap;
+padding:0 12px
+}
+.btn{
+border:1px solid #b99b67;
+background:#171512dd;color:#fff;
+padding:12px 17px;cursor:pointer;
+font:10px Arial;letter-spacing:1px;
+}
+.btn:hover{background:#b99b67;color:#111}
+#info{
+position:fixed;z-index:8;display:none;
+inset:0;background:#000e;
+align-items:center;justify-content:center;
+padding:20px
+}
+.info-box{
+background:#eee9df;color:#222;
+max-width:400px;width:100%;
+padding:25px;text-align:center
+}
+.info-box h2{margin-bottom:12px}
+.info-box p{font:13px Arial;line-height:1.7}
+.info-box button{margin-top:20px}
+#loading{
+position:fixed;inset:0;z-index:10;
+background:#eee9df;color:#222;
+display:grid;place-items:center;
+font:12px Arial;letter-spacing:5px
+}
+#counter{
+position:fixed;right:20px;top:50%;
+z-index:4;font:10px Arial;
+letter-spacing:3px;color:#c6a66b;
+writing-mode:vertical-rl
+}
+@media(max-width:600px){
+header{padding:16px}
+.logo{font-size:14px}
+.hero{top:25%}
+.controls{bottom:15px;gap:6px}
+.btn{padding:10px;font-size:9px}
+}
+</style>
+</head>
+
+<body>
+
+<div id="loading">THE BEAUTIFUL GALLERY</div>
+<div id="gallery"></div>
+
+<header>
+<div class="logo">THE <span>BEAUTIFUL</span> GALLERY</div>
+<div class="menu">ART • FASHION • DESIGN</div>
+</header>
+
+<section class="hero">
+<small>WELCOME TO OUR WORLD</small>
+<h1>Beyond<br>Imagination.</h1>
+<p>DISCOVER ART. EXPERIENCE BEAUTY.<br>EXPLORE SOMETHING DIFFERENT.</p>
+</section>
+
+<div id="counter">01 — 12 COLLECTIONS</div>
+
+<div class="controls">
+<button class="btn" onclick="moveLeft()">← PREVIOUS</button>
+<button class="btn" onclick="moveRight()">NEXT →</button>
+<button class="btn" onclick="toggleAuto()">AUTO TOUR</button>
+<button class="btn" onclick="resetView()">RESET VIEW</button>
+<button class="btn" onclick="showAbout()">ABOUT GALLERY</button>
+</div>
+
+<div id="info">
+<div class="info-box">
+<h2 id="infoTitle">Gallery</h2>
+<p id="infoText">Welcome to The Beautiful Gallery.</p>
+<button class="btn" onclick="closeInfo()">CLOSE</button>
+</div>
+</div>
+
+<script>
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x161616);
+scene.fog=new THREE.Fog(0x161616,15,40);
+
+const camera=new THREE.PerspectiveCamera(
+55,innerWidth/innerHeight,.1,100
+);
+camera.position.set(0,3,12);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+document.getElementById("gallery").appendChild(renderer.domElement);
+
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;
+controls.dampingFactor=.06;
+controls.enablePan=false;
+controls.minDistance=5;
+controls.maxDistance=18;
+controls.target.set(0,2,0);
+controls.maxPolarAngle=1.65;
+controls.minPolarAngle=.8;
+
+// LIGHTS
+scene.add(new THREE.AmbientLight(0xffffff,.8));
+
+const light=new THREE.PointLight(0xffe5bd,2,30);
+light.position.set(0,6,0);
+scene.add(light);
+
+for(let i=0;i<5;i++){
+const l=new THREE.PointLight(0xffffff,1.1,14);
+l.position.set(-8+i*4,5,-2);
+scene.add(l);
+}
+
+// GALLERY FLOOR
+const floor=new THREE.Mesh(
+new THREE.PlaneGeometry(50,50),
+new THREE.MeshStandardMaterial({color:0x292929,roughness:.7})
+);
+floor.rotation.x=-Math.PI/2;
+floor.position.y=0;
+scene.add(floor);
+
+// CURVED WALLS
+function createWall(radius,start,end){
+const points=[];
+const segments=50;
+for(let i=0;i<=segments;i++){
+let a=start+(end-start)*i/segments;
+points.push(new THREE.Vector3(
+Math.cos(a)*radius,
+0,
+Math.sin(a)*radius
+));
+points.push(new THREE.Vector3(
+Math.cos(a)*radius,
+7,
+Math.sin(a)*radius
+));
+}
+const vertices=[];
+const indices=[];
+for(let i=0;i<segments;i++){
+let n=i*2;
+vertices.push(
+points[n].x,points[n].y,points[n].z,
+points[n+1].x,points[n+1].y,points[n+1].z,
+points[n+2].x,points[n+2].y,points[n+2].z,
+points[n+3].x,points[n+3].y,points[n+3].z
+);
+let b=i*4;
+indices.push(b,b+1,b+2,b+1,b+3,b+2);
+}
+const geo=new THREE.BufferGeometry();
+geo.setAttribute('position',
+new THREE.Float32BufferAttribute(vertices,3));
+geo.setIndex(indices);
+geo.computeVertexNormals();
+
+const mesh=new THREE.Mesh(
+geo,
+new THREE.MeshStandardMaterial({
+color:0xf4f1eb,
+side:THREE.DoubleSide,
+roughness:.9
+})
+);
+scene.add(mesh);
+}
+
+createWall(9,-Math.PI*.9,Math.PI*.1);
+
+// LIGHT RING ON FLOOR
+const ring=new THREE.Mesh(
+new THREE.TorusGeometry(9,.035,8,150),
+new THREE.MeshBasicMaterial({color:0xd9c18f})
+);
+ring.rotation.x=Math.PI/2;
+ring.position.y=.08;
+scene.add(ring);
+
+// CENTRAL PILLAR
+const pillar=new THREE.Mesh(
+new THREE.CylinderGeometry(1.1,1.6,7,64),
+new THREE.MeshStandardMaterial({color:0xf3f0e9})
+);
+pillar.position.y=3.5;
+scene.add(pillar);
+
+// CEILING
+const ceiling=new THREE.Mesh(
+new THREE.CylinderGeometry(9,9,.2,80,1,true),
+new THREE.MeshStandardMaterial({color:0x343434,side:THREE.DoubleSide})
+);
+ceiling.position.y=7;
+scene.add(ceiling);
+
+// ART COLLECTION
+const collections=[
+["Fashion Portrait","https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=700"],
+["Runway Fashion","https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=700"],
+["Modern Beauty","https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=700"],
+["Luxury Style","https://images.unsplash.com/photo-1483985988355-763728e1935b?w=700"],
+["Creative Fashion","https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=700"],
+["New Collection","https://images.unsplash.com/photo-1525507119028-ed4c629a60a3?w=700"],
+["Elegant Look","https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=700"],
+["Street Style","https://images.unsplash.com/photo-1523398002811-999ca8dec234?w=700"],
+["Classic Design","https://images.unsplash.com/photo-1509631179647-0177331693ae?w=700"],
+["Art & Style","https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=700"],
+["Fashion World","https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?w=700"],
+["Modern Trends","https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=700"]
+];
+
+const frames=[];
+const loader=new THREE.TextureLoader();
+loader.crossOrigin="anonymous";
+
+collections.forEach((item,i)=>{
+const angle=-Math.PI*.82+i*(Math.PI*1.64/11);
+const radius=8.88;
+const x=Math.cos(angle)*radius;
+const z=Math.sin(angle)*radius;
+
+const group=new THREE.Group();
+group.position.set(x,3.5,z);
+group.rotation.y=-angle+Math.PI/2;
+
+const frame=new THREE.Mesh(
+new THREE.BoxGeometry(1.8,2.4,.15),
+new THREE.MeshStandardMaterial({
+color:0xb89b68,
+metalness:.5,
+roughness:.4
+})
+);
+group.add(frame);
+
+const backing=new THREE.Mesh(
+new THREE.PlaneGeometry(1.65,2.25),
+new THREE.MeshStandardMaterial({color:0xe5ded3})
+);
+backing.position.z=.09;
+group.add(backing);
+
+scene.add(group);
+frames.push(group);
+
+loader.load(item[1],texture=>{
+texture.encoding=THREE.sRGBEncoding;
+const picture=new THREE.Mesh(
+new THREE.PlaneGeometry(1.55,2.15),
+new THREE.MeshBasicMaterial({map:texture})
+);
+picture.position.z=.105;
+group.add(picture);
+picture.userData.title=item[0];
+picture.userData.description=
+"Discover "+item[0]+" at The Beautiful Gallery. Explore our exclusive visual collection.";
+clickables.push(picture);
+});
+});
+
+// CLICKABLE ART
+const clickables=[];
+const raycaster=new THREE.Raycaster();
+const pointer=new THREE.Vector2();
+
+renderer.domElement.addEventListener("pointerup",e=>{
+pointer.x=e.clientX/innerWidth*2-1;
+pointer.y=-(e.clientY/innerHeight)*2+1;
+raycaster.setFromCamera(pointer,camera);
+const hits=raycaster.intersectObjects(clickables);
+if(hits.length){
+document.getElementById("infoTitle").textContent=
+hits[0].object.userData.title;
+document.getElementById("infoText").textContent=
+hits[0].object.userData.description;
+document.getElementById("info").style.display="flex";
+}
+});
+
+function showAbout(){
+document.getElementById("infoTitle").textContent=
+"THE BEAUTIFUL GALLERY";
+document.getElementById("infoText").textContent=
+"Welcome to our luxury virtual fashion and art exhibition. Explore beautiful collections, discover creative styles and enjoy an immersive 3D experience.";
+document.getElementById("info").style.display="flex";
+}
+
+function closeInfo(){
+document.getElementById("info").style.display="none";
+}
+
+let current=0;
+function moveRight(){
+current=(current+1)%collections.length;
+focusFrame();
+}
+function moveLeft(){
+current=(current-1+collections.length)%collections.length;
+focusFrame();
+}
+
+function focusFrame(){
+const a=-Math.PI*.82+current*(Math.PI*1.64/11);
+const x=Math.cos(a)*5;
+const z=Math.sin(a)*5;
+camera.position.set(x,3.2,z);
+controls.target.set(
+Math.cos(a)*8,3.5,Math.sin(a)*8
+);
+document.getElementById("counter").textContent=
+String(current+1).padStart(2,"0")+" — 12 COLLECTIONS";
+}
+
+function resetView(){
+camera.position.set(0,3,12);
+controls.target.set(0,2,0);
+current=0;
+document.getElementById("counter").textContent=
+"01 — 12 COLLECTIONS";
+}
+
+let auto=false;
+let timer=null;
+
+function toggleAuto(){
+auto=!auto;
+if(auto){
+timer=setInterval(moveRight,3500);
+}else{
+clearInterval(timer);
+}
+}
+
+// ANIMATION
+function animate(){
+requestAnimationFrame(animate);
+controls.update();
+renderer.render(scene,camera);
+}
+animate();
+
+// RESPONSIVE
+window.addEventListener("resize",()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+
+setTimeout(()=>{
+document.getElementById("loading").style.display="none";
+},1500);
+</script>
+</body>
+  </html>
+  
